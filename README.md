@@ -1,10 +1,12 @@
-# Cyborg Agent Wiki
+# Cyborg Agent: saved work and a way back
 
-> **Looking for the hands-free autopilot or the Morphling + Cyborg combo?** See [`autopilot-readme.md`](./autopilot-readme.md).
+> **Looking for the hands-free autopilot or the Morphling + Cyborg combo?** See [`autopilot-readme.md`](./docs/autopilot-readme.md).
 
-`cyborg` is a dedicated interactive agent for turning a repo, a draft, or a loose idea into a linked Cyborg Lab content set.
+`cyborg` helps turn a repo, draft, or idea into useful saved work. Health and capacity come first. The public site is an optional destination; private reference, bounded code work, and a clear pause are valid outcomes. The existing commands and session records remain available.
 
-It is not a general dispatcher. It is a repo-aware writing workflow that stays focused on the Cyborg Lab publishing model:
+For an enrolled Desk item, session saves also create a short private checkpoint with pending work and source paths. A failed Desk projection does not discard the saved session. `cyborg resume` remains the recovery command. See `/Users/ryanjohnson/Projects/cyborg/MANUAL.md` for shared policy.
+
+Its writing workflow retains these established formats:
 
 - `project`
 - `workflow`
@@ -21,7 +23,7 @@ It is not a general dispatcher. It is a repo-aware writing workflow that stays f
 1. captures your repo, notes, draft article, or idea
 2. scans the source repo with native local heuristics
 3. proposes a Cyborg Lab content map
-4. turns that into a publishing plan
+4. proposes a draft plan when useful; publication is a separate decision
 5. generates near-publishable draft files held in preview
 6. recommends cross-link edits for existing Cyborg Lab pages
 7. writes into the blog repo only when you explicitly apply changes
@@ -675,6 +677,12 @@ What it does not do yet:
 - automatic commit creation
 - final publish validation against the full Cyborg Lab content contract
 
+The authoritative `session.json` is published atomically: a failed preparation leaves
+its previous complete revision intact. Transcript and preview files are derived
+views of that record. This is not a multi-file transaction or an independent
+backup. A failed Desk restart-note update leaves the session available through
+`cyborg resume` and prints a warning rather than claiming the projection saved.
+
 ## Related Files
 
 - `bin/cyborg`
@@ -682,6 +690,6 @@ What it does not do yet:
 - `scripts/cyborg_build.py`
 - `scripts/cyborg_support.py`
 - `tests/test_cyborg.sh`
-- `bin/README.md`
+- `docs/autopilot-readme.md`
 - `MORPHLING.md` (Morphling architecture deep dive)
 - `scripts/README_aliases.md`
