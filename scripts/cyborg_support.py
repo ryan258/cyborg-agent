@@ -3,13 +3,39 @@
 
 from __future__ import annotations
 
+import os
 import re
+import stat
+import tempfile
 import subprocess
 from pathlib import Path
 from typing import Optional
 
 # How long shell commands are allowed to run before we stop them.
 DEFAULT_COMMAND_TIMEOUT_SECONDS = 30
+
+
+def atomic_write_text(path: Path, text: str) -> None:
+    """Publish one complete UTF-8 file, retaining the old file on write failure.
+
+    This is one-file atomic publication, not a multi-writer transaction or a
+    backup. New session records are private; existing permissions are retained.
+    """
+    if path.is_symlink():
+        raise ValueError(f"Refusing symlink session record: {path}")
+    mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o600
+    fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.cyborg-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(text)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, mode)
+        if path.is_symlink():
+            raise ValueError(f"Refusing symlink session record: {path}")
+        os.replace(temporary, path)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
 
 
 def slugify(text: str, max_words: int = 8, max_len: int = 60) -> str:
@@ -80,6 +106,7 @@ def prompt_input(prompt: str) -> str:
 
 __all__ = [
     "DEFAULT_COMMAND_TIMEOUT_SECONDS",
+    "atomic_write_text",
     "prompt_input",
     "run_command",
     "run_command_result",

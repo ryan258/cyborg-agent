@@ -16,6 +16,7 @@ import os
 import re
 import shlex
 import sys
+import subprocess
 import textwrap
 import threading
 import urllib.error
@@ -40,8 +41,11 @@ from cyborg_build import (
     validate_market,
     verify_and_fix_project,
 )
+from cyborg_desk_bridge import save_checkpoint as save_desk_checkpoint
+
 from cyborg_support import (
     DEFAULT_COMMAND_TIMEOUT_SECONDS,
+    atomic_write_text,
     prompt_input,
     run_command,
     run_command_result,
@@ -245,6 +249,9 @@ SYSTEM_CONTRACT = textwrap.dedent(
     - Repo-backed pages should surface the repo link early in the body.
     """
 ).strip()
+# Current purpose takes precedence over older publishing-oriented examples.
+SYSTEM_CONTRACT += "\nHealth and capacity first. Returning Ryan is the primary reader. Help him find, remember, and resume. Preserve useful short notes and personal intent. A saved private reference or a clear pause is a valid outcome. Publishing is optional and separately chosen. Do not impose commercial goals, output quotas, or required course progression. Never invent completion, test dates, medical outcomes, or evidence. Use plain human framing and direct instructions."
+
 # Extra instructions appended when the user sends free-form notes.
 INTAKE_GUIDANCE = textwrap.dedent(
     """
@@ -1331,9 +1338,9 @@ class CyborgAgent:
         """
         self.state.updated_at = utc_now()
         self.session_dir.mkdir(parents=True, exist_ok=True)
-        (self.session_dir / "session.json").write_text(
+        atomic_write_text(
+            self.session_dir / "session.json",
             json.dumps(asdict(self.state), indent=2, sort_keys=True),
-            encoding="utf-8",
         )
 
         transcript_lines: list[str] = [
@@ -1395,6 +1402,12 @@ class CyborgAgent:
             if self.state.pending_repo_edits:
                 for rel_path, edit in self.state.pending_repo_edits.items():
                     self._write_session_artifact(repo_edit_root, rel_path, edit["content"], label="session repo-edits root")
+
+        # The session remains the primary record. Desk projection failure must not lose it.
+        try:
+            save_desk_checkpoint(self.state)
+        except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
+            print("Session saved. Desk restart note could not be updated; use cyborg resume.", file=sys.stderr)
 
     def append_chat(self, role: str, content: str) -> None:
         """Add a message to the rolling chat history and auto-save.
@@ -3990,7 +4003,7 @@ def resolve_saved_session_dir(blog_root: Path, session_id: str) -> Optional[Path
     """Find a saved session by ID across both the new and legacy roots."""
     for session_root in session_roots_for_blog(blog_root):
         candidate = session_root / session_id
-        if (candidate / "session.json").exists():
+        if (candidate / "session.json").is_file():
             return candidate
     return None
 
@@ -4078,12 +4091,16 @@ def create_session(
 
 
 def list_sessions(blog_root: Path) -> list[Path]:
-    """Return saved session folders sorted newest-first."""
+    """Return session folders with a saved record, sorted newest-first."""
     sessions_by_id: dict[str, Path] = {}
     for session_root in session_roots_for_blog(blog_root):
         if not session_root.exists():
             continue
-        candidates = sorted((path for path in session_root.iterdir() if path.is_dir()), key=lambda path: path.name, reverse=True)
+        candidates = sorted(
+            (path for path in session_root.iterdir() if path.is_dir() and (path / "session.json").is_file()),
+            key=lambda path: path.name,
+            reverse=True,
+        )
         for path in candidates:
             sessions_by_id.setdefault(path.name, path)
     return sorted(sessions_by_id.values(), key=lambda path: path.name, reverse=True)
@@ -4148,6 +4165,9 @@ def load_session(blog_root: Path, session_id: Optional[str], *, interactive: boo
     if not session_file.exists():
         raise ValueError(f"Session file not found: {session_file}")
     data = json.loads(session_file.read_text(encoding="utf-8"))
+    # A session can be moved between the primary and legacy roots. Subsequent
+    # saves must update the record we loaded, rather than recreate its old path.
+    data["session_dir"] = str(session_dir)
     if "repo_state" not in data:
         scan_details = data.get("scan_details", {})
         recent_commits = scan_details.get("recent_commits", []) if isinstance(scan_details, dict) else []
