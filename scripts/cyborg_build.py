@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 import os
-import pkgutil
 import re
 import socket
 import shlex
@@ -404,11 +403,6 @@ def load_github_token() -> str:
         if token:
             return token
     return ""
-
-
-def _load_github_token() -> str:
-    """Backward-compatible alias for older internal callers."""
-    return load_github_token()
 
 
 def _format_market_search_error(source: str, exc: Exception) -> str:

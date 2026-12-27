@@ -28,15 +28,7 @@ from pathlib import Path
 from typing import Any, List, Optional, Tuple
 
 from cyborg_build import (
-    _commit_metadata_changes,
-    _detect_publish_recipe,
-    _format_validation_report,
     load_github_token,
-    _publish_project,
-    _search_github,
-    _search_npm,
-    _setup_npm_auth,
-    _validate_publish_prereqs,
     build_project_from_idea,
     validate_market,
     verify_and_fix_project,
@@ -48,7 +40,6 @@ from cyborg_support import (
     atomic_write_text,
     prompt_input,
     run_command,
-    run_command_result,
     slugify,
 )
 
@@ -70,8 +61,6 @@ MAX_CHAT_HISTORY = 8
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 # Hard wall-clock limit for a single OpenRouter request.
 OPENROUTER_TIMEOUT_SECONDS = 120
-# How long shell commands are allowed to run before we stop them.
-DEFAULT_COMMAND_TIMEOUT_SECONDS = 30
 # Common places where the Cyborg Lab blog repo might live on disk.
 KNOWN_BLOG_PATHS = (
     Path.home() / "Projects" / "cyborg" / "my-ms-ai-blog",
